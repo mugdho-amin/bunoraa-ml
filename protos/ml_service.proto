@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package ml;
+
+service MLService {
+  // Recommendations
+  rpc GetPersonalizedRecommendations (RecommendationRequest) returns (RecommendationResponse) {}
+  rpc GetSimilarProducts (SimilarProductsRequest) returns (RecommendationResponse) {}
+  rpc GetVisuallySimilarProducts (SimilarProductsRequest) returns (RecommendationResponse) {}
+  rpc GetFrequentlyBoughtTogether (SimilarProductsRequest) returns (RecommendationResponse) {}
+  rpc GetCartRecommendations (CartRecommendationRequest) returns (RecommendationResponse) {}
+  
+  // Search
+  rpc Search (SearchRequest) returns (SearchResponse) {}
+  rpc Autocomplete (AutocompleteRequest) returns (AutocompleteResponse) {}
+  rpc VisualSearch (VisualSearchRequest) returns (SearchResponse) {}
+  
+  // Fraud
+  rpc AssessOrderRisk (OrderRiskRequest) returns (RiskResponse) {}
+  rpc AssessUserRisk (UserRiskRequest) returns (RiskResponse) {}
+  rpc DetectAccountTakeover (ATORequest) returns (ATOResponse) {}
+  
+  // Analytics
+  rpc GetDemandForecast (ForecastRequest) returns (ForecastResponse) {}
+  rpc GetPriceRecommendations (PriceRequest) returns (PriceResponse) {}
+  rpc SegmentCustomers (SegmentRequest) returns (SegmentResponse) {}
+  rpc GetUserProfile (UserRiskRequest) returns (UserProfileResponse) {}
+  
+  // Chat
+  rpc GenerateChatResponse (ChatRequest) returns (ChatResponse) {}
+}
+
+message UserProfileResponse {
+  int32 user_id = 1;
+  repeated string segments = 2;
+  map<string, string> preferences = 3;
+}
+
+message RecommendationRequest {
+  int32 user_id = 1;
+  int32 num_items = 2;
+  optional int32 category_id = 3;
+  repeated int32 exclude_ids = 4;
+}
+
+message SimilarProductsRequest {
+  int32 product_id = 1;
+  int32 num_items = 2;
+}
+
+message CartRecommendationRequest {
+  int32 user_id = 1;
+  repeated int32 cart_product_ids = 2;
+  int32 num_items = 3;
+}
+
+message RecommendationResponse {
+  repeated ProductScore products = 1;
+}
+
+message ProductScore {
+  int32 product_id = 1;
+  float score = 2;
+}
+
+message SearchRequest {
+  string query = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  map<string, string> filters = 4;
+  optional string sort_by = 5;
+  optional int32 user_id = 6;
+}
+
+message SearchResponse {
+  repeated ProductScore products = 1;
+  int32 total = 2;
+}
+
+message AutocompleteRequest {
+  string query = 1;
+  int32 num_suggestions = 2;
+}
+
+message AutocompleteResponse {
+  repeated AutocompleteItem items = 1;
+}
+
+message AutocompleteItem {
+  string type = 1;
+  string text = 2;
+  optional int32 product_id = 3;
+  optional int32 category_id = 4;
+  optional string image = 5;
+}
+
+message VisualSearchRequest {
+  bytes image_data = 1;
+  int32 num_results = 2;
+}
+
+message OrderRiskRequest {
+  int32 order_id = 1;
+  int32 user_id = 2;
+  map<string, string> order_data = 3;
+}
+
+message UserRiskRequest {
+  int32 user_id = 1;
+}
+
+message ATORequest {
+  int32 user_id = 1;
+  map<string, string> session_data = 2;
+}
+
+message ATOResponse {
+  bool is_suspicious = 1;
+  float confidence = 2;
+  repeated string factors = 3;
+}
+
+message RiskResponse {
+  float risk_score = 1;
+  string risk_level = 2;
+  repeated string reasons = 3;
+}
+
+message ForecastRequest {
+  int32 product_id = 1;
+  int32 horizon_days = 2;
+}
+
+message ForecastResponse {
+  float predicted_demand = 1;
+  string confidence_interval = 2;
+}
+
+message PriceRequest {
+  repeated int32 product_ids = 1;
+  string goal = 2;
+}
+
+message PriceResponse {
+  map<int32, PriceRecommendation> recommendations = 1;
+}
+
+message PriceRecommendation {
+  float current_price = 1;
+  float recommended_price = 2;
+  optional float expected_change = 3;
+}
+
+message SegmentRequest {
+  int32 num_segments = 1;
+}
+
+message SegmentResponse {
+  repeated Segment segments = 1;
+}
+
+message Segment {
+  int32 id = 1;
+  string name = 2;
+  int32 size = 3;
+  repeated int32 customer_ids = 4;
+  map<string, float> metrics = 5;
+}
+
+message ChatRequest {
+  string system_prompt = 1;
+  repeated ChatMessage history = 2;
+  map<string, string> personalization = 3;
+  optional string model_id = 4;
+}
+
+message ChatMessage {
+  string role = 1;
+  string content = 2;
+}
+
+message ChatResponse {
+  string reply = 1;
+}
