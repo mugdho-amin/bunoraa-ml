@@ -1,6 +1,15 @@
-# Hugging Face Distributed Deployment Guide (Path A)
+# Hugging Face Deployment Guide (Legacy - Deprecated)
 
-You have chosen the high-performance distributed architecture. This guide explains how to set up your two independent Hugging Face Spaces.
+> **⚠️ July 2026 Update:** Hugging Face Spaces no longer offers free Docker/Gradio Spaces.
+> CPU Basic Gradio and Docker Spaces now require a PRO subscription ($9/month).
+>
+> **New deployment target:** See [`DEPLOY_ORACLE_COOLIFY.md`](./DEPLOY_ORACLE_COOLIFY.md)
+> for the current free deployment strategy using Oracle Cloud Always Free + Coolify.
+
+## Previous Architecture (HF Spaces)
+
+This was the original plan for deploying bunoraa-ml on Hugging Face Spaces.
+Kept for reference in case HF restores the free tier.
 
 ## 1. Space One: `bunoraa-ml` (The ML Service)
 
@@ -34,7 +43,16 @@ You have chosen the high-performance distributed architecture. This guide explai
 
 ## 4. Local Development vs. Production
 *   **Local:** Use `docker compose up`. It uses the root `docker-compose.yml` to connect them via the internal `ml_service` hostname.
-*   **Production (HF):** Use the URLs provided by Hugging Face as configured in step 2.
+*   **Production (HF - legacy):** Use the URLs provided by Hugging Face as configured in step 2.
+
+---
+
+## 5. Best Practices for HF Spaces
+*   **Health Check:** The Spaces platform uses the `/health` endpoint (port 7860) to monitor the container.
+*   **Logs:** All logs are available in the HF Space Dashboard.
+*   **Environment Variables:** Use HF Space Secrets for sensitive data.
+*   **Resource Limits:** The free tier has 2vCPU and 16GB RAM.
+*   **Sleep Prevention:** Use UptimeRobot or a cron service hitting `/health` every 30 minutes.
 
 ---
 *Architecture finalized and bridge-ready.*

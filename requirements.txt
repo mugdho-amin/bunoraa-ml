@@ -13,7 +13,7 @@ scikit-learn
 transformers
 pandas
 opencv-python-headless
-faiss-cpu
+faiss-cpu>=1.13.2,<2.0.0
 python-dotenv
 prom-client
 sentry-sdk
