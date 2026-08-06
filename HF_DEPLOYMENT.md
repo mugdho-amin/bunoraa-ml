@@ -1,58 +1,48 @@
-# Hugging Face Deployment Guide (Legacy - Deprecated)
+# Hugging Face ZeroGPU Deployment Guide
 
-> **⚠️ July 2026 Update:** Hugging Face Spaces no longer offers free Docker/Gradio Spaces.
-> CPU Basic Gradio and Docker Spaces now require a PRO subscription ($9/month).
->
-> **New deployment target:** See [`DEPLOY_ORACLE_COOLIFY.md`](./DEPLOY_ORACLE_COOLIFY.md)
-> for the current free deployment strategy using Oracle Cloud Always Free + Coolify.
+> **⚠️ Note:** This guide details how to deploy bunoraa-ml on Hugging Face Spaces using the **Gradio SDK** and **ZeroGPU** hardware. 
 
-## Previous Architecture (HF Spaces)
+## 1. Space Configuration
 
-This was the original plan for deploying bunoraa-ml on Hugging Face Spaces.
-Kept for reference in case HF restores the free tier.
+Hugging Face Spaces ZeroGPU allows you to run GPU-intensive ML tasks without paying for a dedicated GPU. However, ZeroGPU spaces **must** use the Gradio SDK.
 
-## 1. Space One: `bunoraa-ml` (The ML Service)
+### Steps to Deploy:
+1. **Create Space:** Create a new Space on Hugging Face.
+2. **Select SDK:** Choose **Gradio** as the Space SDK (Docker spaces do NOT support ZeroGPU).
+3. **Select Hardware:** Choose **ZeroGPU**.
+4. **Upload Files:** Push the contents of your local `bunoraa-ml/` directory to the Space's repository.
 
-### Steps:
-1.  **Create Space:** Create a new Docker-based Space on Hugging Face.
-2.  **Upload Files:** Push the **contents** of your local `bunoraa-ml/` directory to the root of this Space's repository.
-3.  **Hugging Face Config:** HF will detect the `Dockerfile` and start the service on port `7860`.
-4.  **Note the URL:** Once running, copy your Space URL (e.g., `user-bunoraa-ml.hf.space`).
+## 2. Code Adjustments for ZeroGPU
 
----
+ZeroGPU spaces dynamically allocate GPU resources. To utilize the GPU, your inference functions must be decorated with `@spaces.GPU`.
 
-## 2. Space Two: `bunoraa-backend` (The Main Backend)
+*   **Entrypoint:** The Space will execute `app.py`.
+*   **Dependencies:** `gradio` and `spaces` have been added to `requirements.txt`.
+*   **FastAPI Integration:** The existing FastAPI application is mounted inside the Gradio application via `gr.mount_gradio_app(fastapi_app, demo, path="/ui")`. The API is accessible at the root `/` and the Gradio UI at `/ui`.
 
-### Steps:
-1.  **Create Space:** Use your existing backend Space.
-2.  **Upload Files:** Push the **contents** of your local `bunoraa-backend/` directory to the root of this Space's repository.
-3.  **Bridge Configuration:** Go to **Settings > Variables and Secrets** in this Space and add:
-    *   `ML_GRPC_HOST`: `your-username-bunoraa-ml.hf.space` (The URL you copied above, no `https://`)
-    *   `ML_GRPC_PORT`: `443`
-    *   `ML_ENABLED`: `True`
-    *   `REDIS_URL`: (Set your shared Redis URL here)
+## 3. Communication with the Backend
 
----
+**Important Limitations of Gradio Spaces:**
+Gradio Spaces expose a single HTTP port (7860). This means the **gRPC server (port 50051) will NOT be accessible externally**. 
 
-## 3. How the Bridge Works
-*   **Data Collection:** When a user views a product on the backend, the `EventBus` pushes a message to the shared Redis.
-*   **Inference (gRPC):** When the backend needs a recommendation or a chat reply, it calls the `ML_GRPC_HOST` over port `443`.
-*   **Robustness:** If the ML Space is down, the backend's **Circuit Breaker** will trip, and the site will use local rule-based fallbacks (Top rated products) instead of crashing.
+To connect `bunoraa-backend` to this ZeroGPU Space, you must use one of the following methods instead of gRPC:
 
----
+*   **REST API:** Call the FastAPI endpoints directly over HTTP. You will need to implement REST endpoints in `app/api/v1/api.py` that wrap the existing inference logic.
+*   **Gradio Client:** Use the `gradio_client` library in the backend to call the `@spaces.GPU` decorated Gradio interface functions.
 
-## 4. Local Development vs. Production
-*   **Local:** Use `docker compose up`. It uses the root `docker-compose.yml` to connect them via the internal `ml_service` hostname.
-*   **Production (HF - legacy):** Use the URLs provided by Hugging Face as configured in step 2.
+Example using `gradio_client` in the backend:
+```python
+from gradio_client import Client
 
----
+client = Client("your-username/bunoraa-ml")
+result = client.predict(
+    user_query="product idea",
+    api_name="/predict"
+)
+```
 
-## 5. Best Practices for HF Spaces
-*   **Health Check:** The Spaces platform uses the `/health` endpoint (port 7860) to monitor the container.
-*   **Logs:** All logs are available in the HF Space Dashboard.
-*   **Environment Variables:** Use HF Space Secrets for sensitive data.
-*   **Resource Limits:** The free tier has 2vCPU and 16GB RAM.
-*   **Sleep Prevention:** Use UptimeRobot or a cron service hitting `/health` every 30 minutes.
+## 4. Best Practices for ZeroGPU
 
----
-*Architecture finalized and bridge-ready.*
+*   **GPU Initialization:** The GPU is only allocated when a `@spaces.GPU` function is executed. Avoid putting heavy model loading code inside the decorated function if possible, or expect a cold start on the first request.
+*   **Secrets:** Use Hugging Face Space Secrets for `.env` variables.
+*   **Quotas:** Free users have a limited quota for ZeroGPU usage. Monitor your usage in the HF dashboard.
